@@ -285,6 +285,9 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                     }
                     onClicked: root.settingsClicked()
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 400
+                    ToolTip.text: qsTr("Settings")
                 }
 
                 //Responsive New Note Button
