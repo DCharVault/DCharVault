@@ -121,6 +121,9 @@ ToolBar {
                                 sizeField.text = newSize.toString()
                             }
                         }
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 400
+                        ToolTip.text: qsTr("Decrease Font Size")
                     }
 
                     Rectangle {
@@ -148,9 +151,14 @@ ToolBar {
                             top: 88
                         }
                         onAccepted: {
-                            root.fontSizeSelected(parseInt(text))
-                            focus = false
+                            if (acceptableInput) {
+                                root.fontSizeSelected(parseInt(text))
+                                focus = false
+                            }
                         }
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 400
+                        ToolTip.text: qsTr("Font Size: %1").arg(text)
                     }
 
                     Rectangle {
@@ -178,6 +186,9 @@ ToolBar {
                                 sizeField.text = newSize.toString()
                             }
                         }
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 400
+                        ToolTip.text: qsTr("Increse Font Size")
                     }
                 }
             }
@@ -193,6 +204,9 @@ ToolBar {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: root.boldClicked()
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Bold")
             }
             ToolButton {
                 text: "<i>I</i>"
@@ -205,6 +219,9 @@ ToolBar {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: root.italicClicked()
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Italic")
             }
             ToolButton {
                 text: "<u>U</u>"
@@ -217,6 +234,9 @@ ToolBar {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: root.underlineClicked()
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Underline")
             }
 
             DCharComboBox {
@@ -263,6 +283,9 @@ ToolBar {
                         return root.isStrikethrough
                     })
                 }
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Strikethrough")
             }
 
             ToolButton {
@@ -283,6 +306,9 @@ ToolBar {
                         return root.currentBlockType === "bulletList"
                     })
                 }
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("BulletList")
             }
             ToolButton {
                 text: "1."
@@ -301,6 +327,9 @@ ToolBar {
                         return root.currentBlockType === "numberedList"
                     })
                 }
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("NumberedList")
             }
             ToolButton {
                 text: "❞"
@@ -318,6 +347,9 @@ ToolBar {
                         return root.currentBlockType === "blockquote"
                     })
                 }
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Blockquote")
             }
 
             CheckboxToggleButton {
@@ -578,6 +610,9 @@ ToolBar {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: root.colorClicked()
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Font Color")
             }
 
             ToolButton {
@@ -591,6 +626,9 @@ ToolBar {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: root.highlighterClicked()
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Highlight Color")
             }
 
             ToolButton {
@@ -603,6 +641,9 @@ ToolBar {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: root.clearFormattingClicked()
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Clear Formatting")
             }
 
             ToolButton {
@@ -615,6 +656,9 @@ ToolBar {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: root.exportClicked()
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Export Entry")
             }
 
             ToolButton {
@@ -628,6 +672,9 @@ ToolBar {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onClicked: root.deleteEntryClicked()
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Delete Entry")
             }
         }
     }
