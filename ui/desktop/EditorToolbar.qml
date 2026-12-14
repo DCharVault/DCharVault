@@ -18,34 +18,34 @@ ToolBar {
     property bool isStrikethrough: false
     property bool isCheckbox: false
 
-    signal boldClicked
-    signal italicClicked
-    signal underlineClicked
-    signal colorClicked
-    signal highlighterClicked
-    signal deleteEntryClicked
-    signal doneClicked
-    signal fontSelected(string fontName)
+        signal boldClicked
+        signal italicClicked
+        signal underlineClicked
+        signal colorClicked
+        signal highlighterClicked
+        signal deleteEntryClicked
+        signal doneClicked
     signal fontSizeSelected(int sizeFont)
 
-    signal bulletListClicked
-    signal numberedListClicked
-    signal blockquoteClicked
+        signal bulletListClicked
+        signal numberedListClicked
+        signal blockquoteClicked
 
-    signal strikethroughClicked
-    signal clearFormattingClicked
-    signal exportClicked
-    signal checkboxClicked
+        signal strikethroughClicked
+        signal clearFormattingClicked
+        signal checkboxClicked
     signal priorityLabelInserted(string name, string color)
 
     property string currentBlockType: "normal"
     onCurrentBlockTypeChanged: {
-        for (var i = 0; i < blockTypeCombo.model.length; ++i) {
-            if (blockTypeCombo.model[i].value === currentBlockType) {
-                blockTypeCombo.currentIndex = i
+        let matchedIndex = 0
+        for (let i = 0; i < blockTypeCombo.model.count; ++i) {
+            if (blockTypeCombo.model.get(i).value === currentBlockType) {
+                matchedIndex = i
                 break
             }
         }
+        blockTypeCombo.currentIndex = matchedIndex
     }
     signal blockTypeSelected(string blockType)
 
@@ -73,20 +73,6 @@ ToolBar {
             spacing: 5
             anchors.margins: 5
 
-            ToolButton {
-                id: insert
-                text: "+"
-                font.bold: true
-                font.pixelSize: 20
-                Layout.preferredHeight: 50
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-            }
-
             // --- COMPACT Font Size Stepper ---
             Rectangle {
                 id: stepperPill
@@ -103,6 +89,7 @@ ToolBar {
                     spacing: 0
 
                     ToolButton {
+                        focusPolicy: Qt.NoFocus
                         text: "−"
                         Layout.preferredWidth: 32
                         Layout.fillHeight: true
@@ -168,6 +155,7 @@ ToolBar {
                     }
 
                     ToolButton {
+                        focusPolicy: Qt.NoFocus
                         text: "+"
                         Layout.preferredWidth: 32
                         Layout.fillHeight: true
@@ -188,57 +176,31 @@ ToolBar {
                         }
                         ToolTip.visible: hovered
                         ToolTip.delay: 400
-                        ToolTip.text: qsTr("Increse Font Size")
+                        ToolTip.text: qsTr("Increase Font Size")
                     }
                 }
             }
 
-            ToolButton {
-                text: "<b>B</b>"
-                checkable: true
-                checked: root.isBold
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+            DCharIconButton {
+                glyph: Icons.bold
+                isActive: root.isBold
+                tooltipText: qsTr("Bold")
                 onClicked: root.boldClicked()
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Bold")
-            }
-            ToolButton {
-                text: "<i>I</i>"
-                checkable: true
-                checked: root.isItalic
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onClicked: root.italicClicked()
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Italic")
-            }
-            ToolButton {
-                text: "<u>U</u>"
-                checkable: true
-                checked: root.isUnderline
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onClicked: root.underlineClicked()
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Underline")
             }
 
+            DCharIconButton {
+                glyph: Icons.italic
+                isActive: root.isItalic
+                tooltipText: qsTr("Italic")
+                onClicked: root.italicClicked()
+            }
+
+            DCharIconButton{
+                glyph: Icons.underline
+                isActive: root.isUnderline
+                tooltipText: qsTr("Underline")
+                onClicked: root.underlineClicked()
+            }
             DCharComboBox {
                 id: blockTypeCombo
                 Layout.preferredWidth: 140
@@ -266,90 +228,31 @@ ToolBar {
                 }
             }
 
-
-            ToolButton {
-                text: "<s>S</s>"
-                checkable: true
-                checked: root.isStrikethrough
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onClicked: {
-                    root.strikethroughClicked()
-                    checked = Qt.binding(function () {
-                        return root.isStrikethrough
-                    })
-                }
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Strikethrough")
+            DCharIconButton {
+                glyph: Icons.strikethrough
+                isActive: root.isStrikethrough
+                tooltipText: qsTr("Strikethrough")
+                onClicked: root.strikethroughClicked()
             }
 
-            ToolButton {
-                text: "•"
-                font.pixelSize: 20
-                checkable: true
-                checked: root.currentBlockType === "bulletList"
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    font: parent.font
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onClicked: {
-                    root.bulletListClicked()
-                    checked = Qt.binding(function () {
-                        return root.currentBlockType === "bulletList"
-                    })
-                }
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("BulletList")
+            DCharIconButton {
+                glyph: Icons.bulletlist
+                isActive: root.currentBlockType==="bulletList"
+                tooltipText: qsTr("Bullet List")
+                onClicked: root.bulletListClicked()
             }
-            ToolButton {
-                text: "1."
-                checkable: true
-                checked: root.currentBlockType === "numberedList"
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onClicked: {
-                    root.numberedListClicked()
-                    checked = Qt.binding(function () {
-                        return root.currentBlockType === "numberedList"
-                    })
-                }
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("NumberedList")
+
+            DCharIconButton {
+                glyph: Icons.numberedlist
+                isActive: root.currentBlockType==="numberedList"
+                tooltipText: qsTr("Numbered List")
+                onClicked: root.numberedListClicked()
             }
-            ToolButton {
-                text: "❞"
-                checkable: true
-                checked: root.currentBlockType === "blockquote"
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onClicked: {
-                    root.blockquoteClicked()
-                    checked = Qt.binding(function () {
-                        return root.currentBlockType === "blockquote"
-                    })
-                }
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Blockquote")
+            DCharIconButton {
+                glyph: Icons.blockquote
+                isActive: root.currentBlockType==="blockquote"
+                tooltipText: qsTr("Blockquote")
+                onClicked: root.blockquoteClicked()
             }
 
             CheckboxToggleButton {
@@ -357,20 +260,10 @@ ToolBar {
                 onActionToggled: root.checkboxClicked()
             }
 
-            ToolButton {
+            DCharIconButton {
                 id: priorityBtn
-                text: "🏷"
-                font.pixelSize: 15
-                ToolTip.visible: hovered
-                ToolTip.text: "Insert Priority Label"
-                ToolTip.delay: 600
-                contentItem: Text {
-                    text: parent.text
-                    font: parent.font
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                glyph: Icons.label
+                tooltipText: qsTr("Insert Priority Label")
                 onClicked: priorityPopup.open()
 
                 Popup {
@@ -598,83 +491,29 @@ ToolBar {
                 }
             }
 
-            ToolButton {
-
-                text: "A"
-                font.bold: true
-                palette.buttonText: "red"
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+            DCharIconButton {
+                glyph: Icons.fontcolor
+                tooltipText: qsTr("Font Color")
                 onClicked: root.colorClicked()
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Font Color")
             }
 
-            ToolButton {
-                text: "🖊️"
-                palette.buttonText: "#FFA500"
-                font.pixelSize: 16
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+            DCharIconButton {
+                glyph: Icons.inkhighlighter
+                tooltipText: qsTr("Highlighter Color")
                 onClicked: root.highlighterClicked()
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Highlight Color")
             }
 
-            ToolButton {
-                text: "Tx"
-                font.pixelSize: 16
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+            DCharIconButton {
+                glyph: Icons.formatclear
+                tooltipText: qsTr("Clear Format")
                 onClicked: root.clearFormattingClicked()
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Clear Formatting")
             }
 
-            ToolButton {
-                text: "⤴"
-                font.pixelSize: 16
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onClicked: root.exportClicked()
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Export Entry")
-            }
-
-            ToolButton {
-                text: "X"
-                palette.button: "#FFA500"
-                font.pixelSize: 16
-                contentItem: Text {
-                    text: parent.text
-                    color: ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+            DCharIconButton {
+                glyph: Icons.trash
+                idleColor: hovered ? "#EF4444" : ThemeManager.textMain
+                tooltipText: qsTr("Delete Note")
                 onClicked: root.deleteEntryClicked()
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
-                ToolTip.text: qsTr("Delete Entry")
             }
         }
     }

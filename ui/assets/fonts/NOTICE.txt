@@ -1,0 +1,11 @@
+Third-Party Asset Notice
+========================
+
+MaterialSymbolsRounded.ttf
+- Source: Google Material Design Icons / Material Symbols
+  https://github.com/google/material-design-icons
+- Original file: variablefont/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf
+- Copyright: Google LLC
+- License: Apache License, Version 2.0 (see LICENSE-Apache-2.0.txt in this directory)
+- Modifications: Renamed from MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf to
+  MaterialSymbolsRounded.ttf for QML/CMake resource bundling; glyph data unmodified.

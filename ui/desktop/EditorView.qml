@@ -31,7 +31,41 @@ Page {
         checkboxOverlayModel = richTextController.checkboxBlockInfo()
     }
 
-    // --- API ---
+    function syncToolbarCharFormat() {
+        const probePos = (editorArea.selectionStart !== editorArea.selectionEnd)
+            ? Math.min(editorArea.selectionStart, editorArea.selectionEnd) + 1
+            : editorArea.cursorPosition
+        const format = richTextController.currentCharFormat(probePos)
+        if (format.fontSize !== undefined && format.fontSize > 0) {
+            toolbar.currentFontSize = Math.round(format.fontSize).toString()
+        }
+
+        boldAction.checked = format.bold === true
+        italicAction.checked = format.italic === true
+        underlineAction.checked = format.underline === true
+        strikethroughAction.checked = format.strikethrough === true
+    }
+    function syncToolbarBlockState() {
+        toolbar.currentBlockType = richTextController.currentBlockType(editorArea.cursorPosition)
+        toolbar.isCheckbox = richTextController.isCheckbox(editorArea.cursorPosition)
+    }
+
+    function syncToolbarState() {
+        root.syncToolbarCharFormat()
+        root.syncToolbarBlockState()
+    }
+
+    function handleCursorOrSelectionUpdate() {
+        if (editorArea.inputMethodComposing)
+            return
+
+        richTextController.syncCursorPosition(
+            editorArea.cursorPosition,
+            editorArea.selectionStart,
+            editorArea.selectionEnd)
+        root.syncToolbarState()
+    }
+
     property alias entryTitle: titleField.text
     property string entryContent: ""
     onEntryContentChanged: {
@@ -63,6 +97,7 @@ Page {
         editorArea.textDocument.modified = false
         root.isDirtyState = false
         root.refreshCheckboxOverlay()
+        root.syncToolbarState()
     }
 
     Connections {
@@ -87,7 +122,7 @@ Page {
             if (root.isPendingNavigation) {
                 root.isPendingNavigation = false
                 loadEntry(unsavedChangesDialog.pendingTargetId,
-                          unsavedChangesDialog.pendingTargetTitle)
+                    unsavedChangesDialog.pendingTargetTitle)
             }
         }
         function onEntrySaveFailed(errorMessage) {
@@ -102,6 +137,7 @@ Page {
             editorArea.textDocument.modified = false
             root.isDirtyState = false
             textAnalyzer.calculateCount(editorArea.textDocument)
+            root.syncToolbarState()
         }
     }
 
@@ -110,13 +146,13 @@ Page {
         text: "Save"
         shortcut: StandardKey.Save // ctrl+S
         enabled: editorArea.textDocument.modified
-                 || titleField.text !== originalTitle
+            || titleField.text !== originalTitle
         onTriggered: {
             console.log("QML: Sending entry to viewModel: diaryViewModel.cpp")
             console.log("CRITICAL DEBUG -> Hitting Save! currentEntryId is:",
-                        root.currentEntryId)
+                root.currentEntryId)
             diaryViewModel.saveNewEntry(root.currentEntryId, titleField.text,
-                                        richTextController.getDocumentHtml())
+                richTextController.getDocumentHtml())
             originalTitle = titleField.text
             editorArea.textDocument.modified = false
             root.isDirtyState = false
@@ -127,7 +163,7 @@ Page {
         text: "delete"
         shortcut: StandardKey.Delete
         enabled: root.currentEntryId != -1
-                 && editorArea.text !== "[[encryption failed]]" // only when we have a entry not blanked and text is [[encryption failed]]
+            && editorArea.text !== "[[encryption failed]]" // only when we have a entry not blanked and text is [[encryption failed]]
 
         onTriggered: {
             console.log("QML: Requesting deletion of ID:", root.currentEntryId)
@@ -232,34 +268,44 @@ Page {
         id: boldAction
         text: "Bold"
         shortcut: StandardKey.Bold
-        checkable: true
-        onTriggered: richTextController.setBold(editorArea.selectionStart,
-                                                editorArea.selectionEnd,
-                                                checked)
+        onTriggered: {
+            const nextBold = !boldAction.checked
+            richTextController.setBold(editorArea.selectionStart,
+                editorArea.selectionEnd,
+                nextBold)
+            editorArea.forceActiveFocus()
+        }
     }
     Action {
         id: italicAction
         text: "Italic"
         shortcut: StandardKey.Italic
-        checkable: true
-        onTriggered: richTextController.setItalic(editorArea.selectionStart,
-                                                  editorArea.selectionEnd,
-                                                  checked)
+        onTriggered:{
+            const nextItalic = !italicAction.checked
+            richTextController.setItalic(editorArea.selectionStart,
+                editorArea.selectionEnd,
+                nextItalic)
+            editorArea.forceActiveFocus()
+        }
     }
     Action {
         id: underlineAction
         text: "Underline"
         shortcut: StandardKey.Underline
-        checkable: true
-        onTriggered: richTextController.setUnderline(editorArea.selectionStart,
-                                                     editorArea.selectionEnd,
-                                                     checked)
+        onTriggered:{
+            const nextUnderline = !underlineAction.checked
+            richTextController.setUnderline(editorArea.selectionStart,
+                editorArea.selectionEnd,
+                nextUnderline)
+            editorArea.forceActiveFocus()
+        }
     }
     Action {
         id: bulletListAction
         text: "Bullet List"
         onTriggered: {
             richTextController.toggleBulletList(editorArea.cursorPosition)
+            root.syncToolbarBlockState()
             editorArea.forceActiveFocus()
         }
     }
@@ -269,6 +315,7 @@ Page {
         text: "Numbered List"
         onTriggered: {
             richTextController.toggleNumberedList(editorArea.cursorPosition)
+            root.syncToolbarBlockState()
             editorArea.forceActiveFocus()
         }
     }
@@ -278,7 +325,8 @@ Page {
         text: "Blockquote"
         onTriggered: {
             richTextController.toggleBlockquote(editorArea.selectionStart,
-                                                editorArea.selectionEnd)
+                editorArea.selectionEnd)
+            root.syncToolbarBlockState()
             editorArea.forceActiveFocus()
         }
     }
@@ -286,12 +334,12 @@ Page {
     Action {
         id: strikethroughAction
         text: "Strikethrough"
-        checkable: true
-        onTriggered: {
-            richTextController.setStrikethrough(editorArea.selectionStart, editorArea.selectionEnd, checked)
-            if (editorArea.selectionStart === editorArea.selectionEnd) {
-                editorArea.cursorSelection.font.strikeout = checked
-            }
+        onTriggered:{
+            const nextStrikethrough = !strikethroughAction.checked
+            richTextController.setStrikethrough(editorArea.selectionStart,
+                editorArea.selectionEnd,
+                nextStrikethrough)
+            editorArea.forceActiveFocus()
         }
     }
 
@@ -300,16 +348,7 @@ Page {
         text: "Clear Formatting"
         onTriggered: {
             richTextController.clearAllFormatting(editorArea.selectionStart, editorArea.selectionEnd)
-
-            // If there's no selection, also reset the visual cursor
-            if (editorArea.selectionStart === editorArea.selectionEnd) {
-                let format = richTextController.currentCharFormat(editorArea.cursorPosition)
-                editorArea.cursorSelection.font.pointSize = format.fontSize
-                editorArea.cursorSelection.font.bold = false
-                editorArea.cursorSelection.font.italic = false
-                editorArea.cursorSelection.font.underline = false
-                editorArea.cursorSelection.font.strikeout = false
-            }
+            root.syncToolbarState()
             editorArea.forceActiveFocus()
         }
     }
@@ -317,6 +356,7 @@ Page {
     RichTextController {
         id: richTextController
         textDocument: editorArea.textDocument
+        onTypingFormatChanged: root.syncToolbarCharFormat()
     }
     TextAnalyzer{
         id: textAnalyzer
@@ -353,12 +393,12 @@ Page {
         onAccepted: {
             if (colorMode == 0) {
                 richTextController.setTextColor(editorArea.selectionStart,
-                                                editorArea.selectionEnd,
-                                                selectedColor)
+                    editorArea.selectionEnd,
+                    selectedColor)
             } else {
                 richTextController.applyHighlight(editorArea.selectionStart,
-                                                  editorArea.selectionEnd,
-                                                  selectedColor)
+                    editorArea.selectionEnd,
+                    selectedColor)
             }
             editorArea.forceActiveFocus()
         }
@@ -400,7 +440,7 @@ Page {
         onButtonClicked: function (button, role) {
             if (button === MessageDialog.Yes) {
                 console.log("QML: User confirmed. Requesting deletion of ID:",
-                            root.currentEntryId)
+                    root.currentEntryId)
                 diaryViewModel.deleteEntry(root.currentEntryId)
             }
         }
@@ -427,7 +467,7 @@ Page {
 
         onCheckboxClicked: {
             richTextController.toggleCheckbox(editorArea.cursorPosition)
-            toolbar.isCheckbox = richTextController.isCheckbox(editorArea.cursorPosition)
+            root.syncToolbarBlockState()
             root.refreshCheckboxOverlay()
             editorArea.forceActiveFocus()
         }
@@ -443,27 +483,26 @@ Page {
         onBlockTypeSelected: function (blockType) {
             // Clear existing block format if switching to something specific or normal
             richTextController.clearBlockFormatting(editorArea.selectionStart,
-                                                    editorArea.selectionEnd)
+                editorArea.selectionEnd)
             if (blockType === "heading1") {
                 richTextController.setHeading(editorArea.selectionStart,
-                                              editorArea.selectionEnd, 1)
+                    editorArea.selectionEnd, 1)
             } else if (blockType === "heading2") {
                 richTextController.setHeading(editorArea.selectionStart,
-                                              editorArea.selectionEnd, 2)
+                    editorArea.selectionEnd, 2)
             } else if (blockType === "heading3") {
                 richTextController.setHeading(editorArea.selectionStart,
-                                              editorArea.selectionEnd, 3)
+                    editorArea.selectionEnd, 3)
             }
             // if "normal", clearing was enough
+            root.syncToolbarState()
             editorArea.forceActiveFocus()
         }
 
         onFontSizeSelected: function (size) {
             richTextController.setFontSize(editorArea.selectionStart,
-                                           editorArea.selectionEnd, size)
-            if (editorArea.selectionStart === editorArea.selectionEnd) {
-                editorArea.cursorSelection.font.pointSize = size
-            }
+                editorArea.selectionEnd, size)
+            editorArea.forceActiveFocus()
         }
 
         onColorClicked: {
@@ -475,7 +514,6 @@ Page {
             colorPickerDialog.open()
         }
         onDeleteEntryClicked: deleteAction.trigger()
-        onExportClicked:      exportAction.trigger()
         onDoneClicked: Qt.inputMethod.hide()
         visible: true
     }
@@ -575,32 +613,9 @@ Page {
                     root.refreshCheckboxOverlay()
                     countDebounceTimer.restart()
                 }
-                onCursorPositionChanged: {
-                    if (editorArea.inputMethodComposing)
-                        return
-
-                    if (richTextController.isBlockEmpty(
-                                editorArea.cursorPosition)) {
-                        richTextController.clearCharFormatting(
-                                    editorArea.cursorPosition,
-                                    editorArea.cursorPosition)
-                    }
-
-                    let format = richTextController.currentCharFormat(
-                            editorArea.cursorPosition)
-                    if (format.fontSize !== undefined && format.fontSize > 0) {
-                        toolbar.currentFontSize = Math.round(
-                                    format.fontSize).toString()
-                    }
-
-                    boldAction.checked = format.bold === true
-                    italicAction.checked = format.italic === true
-                    underlineAction.checked = format.underline === true
-                    strikethroughAction.checked = format.strikethrough === true
-
-                    // Sync checkbox state to toolbar
-                    toolbar.isCheckbox = richTextController.isCheckbox(editorArea.cursorPosition)
-                }
+                onCursorPositionChanged: root.handleCursorOrSelectionUpdate()
+                onSelectionStartChanged: root.handleCursorOrSelectionUpdate()
+                onSelectionEndChanged: root.handleCursorOrSelectionUpdate()
             }
 
             // Captures mouse presses in the left 28px zone where Qt renders

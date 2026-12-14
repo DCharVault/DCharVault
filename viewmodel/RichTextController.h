@@ -177,6 +177,13 @@ public:
     Q_INVOKABLE QVariantMap currentCharFormat(int cursorPos);
 
     /**
+     * @brief Syncs pending typing format state when cursor or selection moves.
+     *        Preserves pending format while typing advances the cursor; clears it
+     *        when the user moves elsewhere or makes a selection.
+     */
+    Q_INVOKABLE void syncCursorPosition(int cursorPos, int selStart, int selEnd);
+
+    /**
      * @brief Returns a string describing the block type at cursorPos.
      *
      * Returns one of: "normal", "heading1", "heading2", "heading3",
@@ -249,13 +256,29 @@ public:
      * QTextBlockFormat::MarkerType visually.
      */
     Q_INVOKABLE QVariantList checkboxBlockInfo() const;
+
 signals:
     void textDocumentChanged();
     void blockRemoteResourcesChanged();
+    void typingFormatChanged();
+
+private slots:
+    void onDocumentContentsChange(int position, int charsRemoved, int charsAdded);
 
 private:
     QQuickTextDocument *m_textDocument = nullptr;
     bool m_blockRemoteResources = true;
+    bool m_hasPendingFormat = false;
+    QTextCharFormat m_pendingFormat;
+    int m_pendingCursorPos = -1;
+    bool m_applyingPendingFormat = false;
+    bool m_suppressPendingTracking = false;
+
+    void clearPendingFormat(bool emitSignal = false);
+    static QTextCharFormat makeCleanCharFormat();
+
+    template <typename Fn>
+    void applyOrQueueCharFormat(int selStart, int selEnd, Fn &&applyFn);
     /**
      * @brief Install a resource provider on the QTextDocument that blocks
      *        remote resources (images, fonts, CSS) to prevent IP leaking.

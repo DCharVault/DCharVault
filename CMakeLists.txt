@@ -114,6 +114,7 @@ target_link_libraries(appDCharVault
 set(APP_QML_FILES
     Main.qml
     ui/common/ThemeManager.qml
+    ui/common/Icons.qml
     ui/common/login.qml
     ui/common/VaultPasswordField.qml
    # ui/common/loginView.qml
@@ -124,6 +125,7 @@ set(APP_QML_FILES
     ui/common/micro-elements/DCharComboBox.qml
     ui/common/micro-elements/ProgressRing.qml
     ui/common/micro-elements/DCharRoundPill.qml
+    ui/common/micro-elements/DCharIconButton.qml
     ui/common/richtext-micro-elements/CheckboxToggleButton.qml
     ui/common/tabs-settings/AppearanceTab.qml
     ui/common/tabs-settings/SecurityTab.qml
@@ -149,6 +151,7 @@ else()
 endif()
 
 set_source_files_properties(ui/common/ThemeManager.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(ui/common/Icons.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 list(REMOVE_DUPLICATES APP_QML_FILES)
 
@@ -157,6 +160,8 @@ qt_add_qml_module(appDCharVault
     VERSION 1.0
     QML_FILES
         ${APP_QML_FILES}
+    RESOURCES
+        ui/assets/fonts/MaterialSymbolsRounded.ttf
     SOURCES
         model/DiaryEntry.h
         model/DiaryManager.h

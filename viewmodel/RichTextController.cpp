@@ -7,6 +7,7 @@
 #include <QBrush>
 #include <QFontDatabase>
 #include <QUrl>
+#include <QScopedValueRollback>
 
 #ifdef QT_DEBUG
 #include <QDebug>
@@ -29,21 +30,29 @@ void RichTextController::setTextDocument(QQuickTextDocument *doc)
     if (m_textDocument == doc)
         return;
 
-    if (m_textDocument)
+    if (m_textDocument) {
+        if (QTextDocument *oldDoc = m_textDocument->textDocument())
+            disconnect(oldDoc, nullptr, this, nullptr);
         disconnect(m_textDocument, nullptr, this, nullptr);
+    }
 
+    clearPendingFormat();
     m_textDocument = doc;
 
     if (m_textDocument) {
         connect(m_textDocument, &QObject::destroyed, this, [this] {
             m_textDocument = nullptr;
+            clearPendingFormat();
             emit textDocumentChanged();
         });
 
         // install resource guard to block remote tracking on paste
         QTextDocument *tdoc = m_textDocument->textDocument();
-        if (tdoc)
+        if (tdoc) {
             installResourceGuard(tdoc);
+            connect(tdoc, &QTextDocument::contentsChange,
+                    this, &RichTextController::onDocumentContentsChange);
+        }
     }
 
     emit textDocumentChanged();
@@ -115,82 +124,145 @@ QStringList RichTextController::availableFontFamilies() const
     return families;
 }
 
-void RichTextController::setBold(int selStart, int selEnd, bool enable)
+void RichTextController::clearPendingFormat(bool emitSignal)
 {
-    QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
+    if (!m_hasPendingFormat && m_pendingCursorPos == -1)
         return;
 
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
+    m_hasPendingFormat = false;
+    m_pendingFormat = QTextCharFormat();
+    m_pendingCursorPos = -1;
+    if (emitSignal)
+        emit typingFormatChanged();
+}
 
-    QTextCharFormat fmt;
-    fmt.setFontWeight(enable ? QFont::Bold : QFont::Normal);
-    cursor.mergeCharFormat(fmt);
+QTextCharFormat RichTextController::makeCleanCharFormat()
+{
+    QTextCharFormat cleanFmt;
+    cleanFmt.setFontWeight(QFont::Normal);
+    cleanFmt.setFontItalic(false);
+    cleanFmt.setFontUnderline(false);
+    cleanFmt.setFontStrikeOut(false);
+    cleanFmt.setForeground(QBrush());
+    cleanFmt.setBackground(Qt::NoBrush);
+    cleanFmt.setAnchor(false);
+    cleanFmt.setAnchorHref(QString());
+    cleanFmt.clearProperty(QTextFormat::FontPointSize);
+    cleanFmt.clearProperty(QTextFormat::FontFamilies);
+    return cleanFmt;
+}
+
+template <typename Fn>
+void RichTextController::applyOrQueueCharFormat(int selStart, int selEnd, Fn &&applyFn)
+{
+    QTextDocument *doc = document();
+    if (!doc)
+        return;
+
+    const int maxPos = qMax(0, doc->characterCount() - 1);
+    const int start = qBound(0, qMin(selStart, selEnd), maxPos);
+    const int end = qBound(0, qMax(selStart, selEnd), maxPos);
+
+    if (start != end) {
+        QTextCursor cursor(doc);
+        cursor.setPosition(start);
+        cursor.setPosition(end, QTextCursor::KeepAnchor);
+
+        QTextCharFormat fmt;
+        applyFn(fmt);
+        {
+            QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
+            cursor.mergeCharFormat(fmt);
+        }
+        clearPendingFormat();
+        emit typingFormatChanged();
+        return;
+    }
+
+    // Collapsed cursor: stage pending format so upcoming typed characters inherit it
+    m_hasPendingFormat = true;
+    m_pendingCursorPos = start;
+    applyFn(m_pendingFormat);
+    emit typingFormatChanged();
+}
+
+void RichTextController::syncCursorPosition(int cursorPos, int selStart, int selEnd)
+{
+    if (!m_hasPendingFormat)
+        return;
+
+    if (selStart != selEnd || cursorPos != m_pendingCursorPos) {
+        clearPendingFormat();
+    }
+}
+
+void RichTextController::onDocumentContentsChange(int position, int charsRemoved, int charsAdded)
+{
+    if (m_applyingPendingFormat || m_suppressPendingTracking || !m_hasPendingFormat)
+        return;
+
+    if (charsRemoved == 0 && charsAdded == 0)
+        return;
+
+    QTextDocument *doc = document();
+    if (!doc)
+        return;
+
+    if (charsAdded > 0 && position == m_pendingCursorPos) {
+        QScopedValueRollback<bool> applyingGuard(m_applyingPendingFormat, true);
+        const int maxPos = qMax(0, doc->characterCount() - 1);
+        const int applyEnd = qMin(position + charsAdded, maxPos);
+
+        if (applyEnd > position) {
+            QTextCursor cursor(doc);
+            cursor.setPosition(position);
+            cursor.setPosition(applyEnd, QTextCursor::KeepAnchor);
+            // Join the user's typing edit block so Ctrl+Z undoes text and format together
+            cursor.joinPreviousEditBlock();
+            cursor.mergeCharFormat(m_pendingFormat);
+            cursor.endEditBlock();
+        }
+        m_pendingCursorPos = position + charsAdded;
+        return;
+    }
+
+    clearPendingFormat(true);
+}
+
+void RichTextController::setBold(int selStart, int selEnd, bool enable)
+{
+    applyOrQueueCharFormat(selStart, selEnd, [enable](QTextCharFormat &fmt) {
+        fmt.setFontWeight(enable ? QFont::Bold : QFont::Normal);
+    });
 }
 
 void RichTextController::setItalic(int selStart, int selEnd, bool enable)
 {
-    QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
-        return;
-
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
-
-    QTextCharFormat fmt;
-    fmt.setFontItalic(enable);
-    cursor.mergeCharFormat(fmt);
+    applyOrQueueCharFormat(selStart, selEnd, [enable](QTextCharFormat &fmt) {
+        fmt.setFontItalic(enable);
+    });
 }
 
 void RichTextController::setUnderline(int selStart, int selEnd, bool enable)
 {
-    QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
-        return;
-
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
-
-    QTextCharFormat fmt;
-    fmt.setFontUnderline(enable);
-    cursor.mergeCharFormat(fmt);
+    applyOrQueueCharFormat(selStart, selEnd, [enable](QTextCharFormat &fmt) {
+        fmt.setFontUnderline(enable);
+    });
 }
 
 void RichTextController::setFontSize(int selStart, int selEnd, qreal pointSize)
 {
-    QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
-        return;
-
-    // Clamp to safe range
     pointSize = qBound(6.0, pointSize, 88.0);
-
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
-
-    QTextCharFormat fmt;
-    fmt.setFontPointSize(pointSize);
-    cursor.mergeCharFormat(fmt);
+    applyOrQueueCharFormat(selStart, selEnd, [pointSize](QTextCharFormat &fmt) {
+        fmt.setFontPointSize(pointSize);
+    });
 }
 
 void RichTextController::setTextColor(int selStart, int selEnd, const QColor &color)
 {
-    QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
-        return;
-
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
-
-    QTextCharFormat fmt;
-    fmt.setForeground(QBrush(color));
-    cursor.mergeCharFormat(fmt);
+    applyOrQueueCharFormat(selStart, selEnd, [&color](QTextCharFormat &fmt) {
+        fmt.setForeground(QBrush(color));
+    });
 }
 
 // ─── Strikethrough ───────────────────────────────────────────────────────────
@@ -198,30 +270,18 @@ void RichTextController::setTextColor(int selStart, int selEnd, const QColor &co
 void RichTextController::toggleStrikethrough(int selStart, int selEnd)
 {
     QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
+    if (!doc)
         return;
 
-    // Read current state at selection start to determine toggle direction
-    QTextCursor probe(doc);
-    probe.setPosition(selStart);
-    bool currentlyStruck = probe.charFormat().fontStrikeOut();
-
+    const bool currentlyStruck = currentCharFormat(selStart).value(QStringLiteral("strikethrough")).toBool();
     setStrikethrough(selStart, selEnd, !currentlyStruck);
 }
 
 void RichTextController::setStrikethrough(int selStart, int selEnd, bool enable)
 {
-    QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
-        return;
-
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
-
-    QTextCharFormat fmt;
-    fmt.setFontStrikeOut(enable);
-    cursor.mergeCharFormat(fmt);
+    applyOrQueueCharFormat(selStart, selEnd, [enable](QTextCharFormat &fmt) {
+        fmt.setFontStrikeOut(enable);
+    });
 }
 
 // Headings
@@ -231,6 +291,9 @@ void RichTextController::setHeading(int selStart, int selEnd, int level)
     QTextDocument *doc = document();
     if (!doc)
         return;
+
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
+    clearPendingFormat();
 
     // Clamp level: 0 = normal, 1-3 = headings
     level = qBound(0, level, 3);
@@ -291,6 +354,8 @@ void RichTextController::toggleBulletList(int cursorPos)
     if (!doc)
         return;
 
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
+
     QTextCursor cursor(doc);
     cursor.setPosition(cursorPos);
 
@@ -326,6 +391,8 @@ void RichTextController::toggleNumberedList(int cursorPos)
     if (!doc)
         return;
 
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
+
     QTextCursor cursor(doc);
     cursor.setPosition(cursorPos);
 
@@ -360,6 +427,8 @@ void RichTextController::toggleBlockquote(int selStart, int selEnd)
     QTextDocument *doc = document();
     if (!doc)
         return;
+
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
 
     // Use selStart as the reference if no selection
     if (selEnd <= selStart)
@@ -407,6 +476,9 @@ void RichTextController::insertHorizontalRule(int cursorPos)
     QTextDocument *doc = document();
     if (!doc)
         return;
+
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
+    clearPendingFormat();
 
     QTextCursor cursor(doc);
     cursor.setPosition(cursorPos);
@@ -497,23 +569,15 @@ void RichTextController::outdent(int cursorPos)
 
 void RichTextController::setFontFamily(int selStart, int selEnd, const QString &family)
 {
-    QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
-        return;
-
     // Sec-TradeOff: Validate against system-installed fonts only
     // This prevents injection of external/network font references
     const QStringList systemFonts = availableFontFamilies();
     if (!systemFonts.contains(family, Qt::CaseInsensitive))
         return;
 
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
-
-    QTextCharFormat fmt;
-    fmt.setFontFamilies({family});
-    cursor.mergeCharFormat(fmt);
+    applyOrQueueCharFormat(selStart, selEnd, [&family](QTextCharFormat &fmt) {
+        fmt.setFontFamilies({family});
+    });
 }
 
 //Hyperlinks
@@ -584,32 +648,16 @@ void RichTextController::removeHyperlink(int selStart, int selEnd)
 
 void RichTextController::applyHighlight(int selStart, int selEnd, const QColor &color)
 {
-    QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
-        return;
-
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
-
-    QTextCharFormat fmt;
-    fmt.setBackground(QBrush(color));
-    cursor.mergeCharFormat(fmt);
+    applyOrQueueCharFormat(selStart, selEnd, [&color](QTextCharFormat &fmt) {
+        fmt.setBackground(QBrush(color));
+    });
 }
 
 void RichTextController::removeHighlight(int selStart, int selEnd)
 {
-    QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
-        return;
-
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
-
-    QTextCharFormat fmt;
-    fmt.setBackground(Qt::NoBrush);
-    cursor.mergeCharFormat(fmt);
+    applyOrQueueCharFormat(selStart, selEnd, [](QTextCharFormat &fmt) {
+        fmt.setBackground(Qt::NoBrush);
+    });
 }
 
 // Clear Formatting
@@ -617,29 +665,31 @@ void RichTextController::removeHighlight(int selStart, int selEnd)
 void RichTextController::clearCharFormatting(int selStart, int selEnd)
 {
     QTextDocument *doc = document();
-    if (!doc || selStart == selEnd)
+    if (!doc)
         return;
 
-    QTextCursor cursor(doc);
-    cursor.setPosition(selStart);
-    cursor.setPosition(selEnd, QTextCursor::KeepAnchor);
+    const int maxPos = qMax(0, doc->characterCount() - 1);
+    const int start = qBound(0, qMin(selStart, selEnd), maxPos);
+    const int end = qBound(0, qMax(selStart, selEnd), maxPos);
+    const QTextCharFormat cleanFmt = makeCleanCharFormat();
 
-    // Reset to a completely clean character format
-    QTextCharFormat cleanFmt;
-    // Set explicit defaults so we override everything
-    cleanFmt.setFontWeight(QFont::Normal);
-    cleanFmt.setFontItalic(false);
-    cleanFmt.setFontUnderline(false);
-    cleanFmt.setFontStrikeOut(false);
-    cleanFmt.setForeground(QBrush());         // Inherit default
-    cleanFmt.setBackground(Qt::NoBrush);      // No highlight
-    cleanFmt.setAnchor(false);                // Remove links
-    cleanFmt.setAnchorHref(QString());
-    cleanFmt.clearProperty(QTextFormat::FontPointSize);
-    cleanFmt.clearProperty(QTextFormat::FontFamilies);
+    if (start != end) {
+        QTextCursor cursor(doc);
+        cursor.setPosition(start);
+        cursor.setPosition(end, QTextCursor::KeepAnchor);
 
-    // Use setCharFormat (not merge) to replace completely
-    cursor.setCharFormat(cleanFmt);
+        QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
+        // Use setCharFormat (not merge) to replace completely
+        cursor.setCharFormat(cleanFmt);
+        clearPendingFormat();
+        emit typingFormatChanged();
+        return;
+    }
+
+    m_hasPendingFormat = true;
+    m_pendingCursorPos = start;
+    m_pendingFormat = cleanFmt;
+    emit typingFormatChanged();
 }
 
 void RichTextController::clearBlockFormatting(int selStart, int selEnd)
@@ -647,6 +697,8 @@ void RichTextController::clearBlockFormatting(int selStart, int selEnd)
     QTextDocument *doc = document();
     if (!doc)
         return;
+
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
 
     if (selEnd <= selStart)
         selEnd = selStart + 1;
@@ -721,9 +773,14 @@ QVariantMap RichTextController::currentCharFormat(int cursorPos)
         return result;
     }
 
+    const int maxPos = qMax(0, doc->characterCount() - 1);
+    cursorPos = qBound(0, cursorPos, maxPos);
+
     QTextCursor cursor(doc);
     cursor.setPosition(cursorPos);
     QTextCharFormat fmt = cursor.charFormat();
+    if (m_hasPendingFormat)
+        fmt.merge(m_pendingFormat);
 
     result[QStringLiteral("bold")] = (fmt.fontWeight() >= QFont::Bold);
     result[QStringLiteral("italic")] = fmt.fontItalic();
@@ -843,6 +900,8 @@ void RichTextController::toggleCheckbox(int cursorPos){
     QTextDocument *doc = document();
     if(!doc) return;
 
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
+
     QTextCursor cursor(doc);
     cursor.setPosition(cursorPos);
 
@@ -864,6 +923,8 @@ void RichTextController::toggleCheckbox(int cursorPos){
 bool RichTextController::toggleCheckboxAtPoint(int cursorPos){
     QTextDocument *doc = document();
     if(!doc) return false;
+
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
 
     QTextCursor cursor(doc);
     cursor.setPosition(cursorPos);
@@ -941,6 +1002,9 @@ void RichTextController::insertHtml(int cursorPos, const QString &html)
     if (!doc || html.isEmpty())
         return;
 
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
+    clearPendingFormat();
+
     QTextCursor cursor(doc);
     cursor.setPosition(cursorPos);
     cursor.beginEditBlock();
@@ -954,7 +1018,7 @@ QString RichTextController::getDocumentHtml() const
     if (!doc) return {};
 
     QTextDocument *clone = doc->clone();
-    
+
     // Inject zero-width markers to preserve checkbox state since toHtml() drops it
     for (QTextBlock block = clone->begin(); block != clone->end(); block = block.next()) {
         const QTextBlockFormat::MarkerType marker = block.blockFormat().marker();
@@ -976,12 +1040,14 @@ void RichTextController::setDocumentHtml(const QString &html)
     QTextDocument *doc = document();
     if (!doc) return;
 
+    QScopedValueRollback<bool> suppressGuard(m_suppressPendingTracking, true);
+    clearPendingFormat();
     doc->setHtml(html);
-    
+
     QTextCursor cursor(doc);
     cursor.beginEditBlock();
 
-    // Use find() to safely locate and replace the hidden markers, 
+    // Use find() to safely locate and replace the hidden markers,
     // avoiding the iterator invalidation infinite loop that happens with QTextBlock.
     QTextCursor match = doc->find(QStringLiteral("\u200BCB:1\u200B"));
     while (!match.isNull()) {
