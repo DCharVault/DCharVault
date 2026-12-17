@@ -21,6 +21,8 @@ Page {
             SplitView.preferredWidth: 230
             SplitView.minimumWidth: 0
             SplitView.maximumWidth: parent.width
+            settingsOpen: settingsOverlay.visible
+            
             onEntrySelected: function (entryId, entryTitle) {
                 console.log("QML: User clicked entry ID:", entryId)
                 mainEditor.tryNavigateTo(entryId, entryTitle)

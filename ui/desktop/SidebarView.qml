@@ -13,6 +13,7 @@ Item {
     signal settingsClicked
 
     readonly property int globalMargin: 16
+    property bool settingsOpen: false
 
     Component.onCompleted: {
         console.log("Sidebar loaded. Requesting data from C++...")
@@ -270,24 +271,20 @@ Item {
                 spacing: 12
 
                 // LEFT SIDE: Settings Button
-                ToolButton {
+                DCharIconButton{
                     Layout.preferredWidth: 40
                     Layout.preferredHeight: 40
-                    background: Rectangle {
-                        color: parent.down ? ThemeManager.bgButtonHover : (parent.hovered ? ThemeManager.surfaceElevated : "transparent")
-                        radius: ThemeManager.radiusDefault
-                    }
-                    contentItem: Text {
-                        text: "⚙"
-                        font.pixelSize: 20
-                        color: ThemeManager.textMain
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    glyph:Icons.setting
+                    tooltipText: qsTr("Settings")
+                    isActive: root.settingsOpen
+                    iconRotation: isActive ? 90 : 0
+                    Behavior on iconRotation {
+                        NumberAnimation {
+                            duration: 250
+                            easing.type: Easing.OutCubic
+                        }
                     }
                     onClicked: root.settingsClicked()
-                    ToolTip.visible: hovered
-                    ToolTip.delay: 400
-                    ToolTip.text: qsTr("Settings")
                 }
 
                 //Responsive New Note Button
