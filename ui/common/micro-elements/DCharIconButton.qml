@@ -12,6 +12,7 @@ ToolButton {
     property string tooltipText: ""
     property color idleColor: ThemeManager.textMain
     property color activeColor: ThemeManager.colorAccent
+    property real iconRotation: 0
 
     implicitWidth: 36
     implicitHeight: 36
@@ -41,6 +42,7 @@ ToolButton {
         verticalAlignment: Text.AlignVCenter
         color: control.isActive ? control.activeColor : control.idleColor
 
+        rotation: control.iconRotation
         Behavior on color {
             ColorAnimation { duration: 120 }
         }
