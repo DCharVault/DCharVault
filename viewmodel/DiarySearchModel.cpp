@@ -18,9 +18,5 @@ void DiarySearchModel::setSearchQuery(const QString& query)
         return;
     m_searchQuery = query;
     emit searchQueryChanged();
-    if (query.isEmpty()) {
-        setFilterWildcard("");
-    } else {
-        setFilterWildcard("*" + query + "*");
-    }
+    setFilterFixedString(query);
 }
