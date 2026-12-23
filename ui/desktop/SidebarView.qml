@@ -6,6 +6,7 @@ import DCharVault
 
 Item {
     id: root
+    clip: true
 
     signal entrySelected(var entryId, string entryTitle)
     signal createClicked
@@ -49,6 +50,7 @@ Item {
                         font.bold: true
                         color: ThemeManager.textMain
                         Layout.fillWidth: true
+                        elide: Text.ElideRight
                     }
                 }
 
@@ -90,6 +92,9 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
                         anchors.leftMargin: 40
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        elide: Text.ElideRight
 
                         text: "Search notes..."
                         color: ThemeManager.textMuted
