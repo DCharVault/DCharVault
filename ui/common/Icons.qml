@@ -7,6 +7,11 @@ QtObject{
     }
     readonly property string family: _symbolLoader.name
 
+    // sidebar
+    readonly property string setting: "\ue8b8"
+    readonly property string search: "\ue8b6"
+    readonly property string newnote: "\ue89c"
+
     //editor toolbar
     readonly property string bold: "\ue238"
     readonly property string italic: "\ue23f"

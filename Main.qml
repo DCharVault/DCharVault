@@ -38,6 +38,7 @@ ApplicationWindow {
         target: diarySessionModel
         function onSessionLocked() {
             console.log("Main.qml: SECURITY TIMEOUT. Purging UI state.")
+            diarySearchModel.searchQuery = ""
             startView.replace("ui/common/login.qml", StackView.PopTransition)
             gc()
         }

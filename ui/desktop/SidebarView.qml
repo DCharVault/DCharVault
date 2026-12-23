@@ -6,6 +6,7 @@ import DCharVault
 
 Item {
     id: root
+    clip: true
 
     signal entrySelected(var entryId, string entryTitle)
     signal createClicked
@@ -13,6 +14,8 @@ Item {
     signal settingsClicked
 
     readonly property int globalMargin: 16
+    property bool settingsOpen: false
+    property int activeEntryId: -1
 
     Component.onCompleted: {
         console.log("Sidebar loaded. Requesting data from C++...")
@@ -26,7 +29,7 @@ Item {
         // 1. TOP HEADER (Notebook Name & Search)
         Rectangle {
             Layout.fillWidth: true
-            height: 110
+            Layout.preferredHeight: 110
             color: ThemeManager.bgCard
 
             ColumnLayout {
@@ -47,6 +50,7 @@ Item {
                         font.bold: true
                         color: ThemeManager.textMain
                         Layout.fillWidth: true
+                        elide: Text.ElideRight
                     }
                 }
 
@@ -57,7 +61,7 @@ Item {
                     Layout.preferredHeight: 36
                     color: ThemeManager.textMain
                     verticalAlignment: TextInput.AlignVCenter
-                    leftPadding: 12
+                    leftPadding: 40
                     placeholderText: ""
 
                     Timer {
@@ -77,12 +81,27 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
                         anchors.leftMargin: 12
-                        text: "🔍 Search..."
+                        text: Icons.search
+                        font.family: Icons.family
+                        color: ThemeManager.textMuted
+                        font.pixelSize: 20
+
+                    }
+                    // Placeholder text
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: 40
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        elide: Text.ElideRight
+
+                        text: "Search notes..."
                         color: ThemeManager.textMuted
                         font.pixelSize: 14
 
                         visible: !searchInput.activeFocus
-                                 && searchInput.text === ""
+                            && searchInput.text === ""
                     }
 
                     background: Rectangle {
@@ -143,7 +162,7 @@ Item {
                     readonly property int  cCompleted: model.completionCompleted ?? 0
                     readonly property int  cTotal:     model.completionTotal     ?? 0
                     readonly property string cState:   model.completionState     ?? "none"
-                    readonly property bool isSelected: noteList.currentIndex === index
+                    readonly property bool isSelected: model.id === root.activeEntryId
                     readonly property bool isHovered:  delegateMouseArea.containsMouse
 
                     color: isSelected ? ThemeManager.surfaceElevated
@@ -197,7 +216,7 @@ Item {
                         anchors.right: progressRing.visible ? progressRing.left : parent.right
                         anchors.margins: 12
                         anchors.leftMargin: 12 + (delegateRoot.isSelected ? 4 : 0)
-                        anchors.rightMargin: 4
+                        anchors.rightMargin: progressRing.visible ? 8 : 12
                         spacing: 2
 
                         Text {
@@ -252,7 +271,7 @@ Item {
         // BOTTOM BAR
         Rectangle {
             Layout.fillWidth: true
-            height: 64
+            Layout.preferredHeight: 64
             color: ThemeManager.bgCard
 
             // Top Border
@@ -270,24 +289,20 @@ Item {
                 spacing: 12
 
                 // LEFT SIDE: Settings Button
-                ToolButton {
+                DCharIconButton{
                     Layout.preferredWidth: 40
                     Layout.preferredHeight: 40
-                    background: Rectangle {
-                        color: parent.down ? ThemeManager.bgButtonHover : (parent.hovered ? ThemeManager.surfaceElevated : "transparent")
-                        radius: ThemeManager.radiusDefault
-                    }
-                    contentItem: Text {
-                        text: "⚙"
-                        font.pixelSize: 20
-                        color: ThemeManager.textMain
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    glyph:Icons.setting
+                    tooltipText: qsTr("Settings")
+                    isActive: root.settingsOpen
+                    iconRotation: isActive ? 90 : 0
+                    Behavior on iconRotation {
+                        NumberAnimation {
+                            duration: 250
+                            easing.type: Easing.OutCubic
+                        }
                     }
                     onClicked: root.settingsClicked()
-                    ToolTip.visible: hovered
-                    ToolTip.delay: 400
-                    ToolTip.text: qsTr("Settings")
                 }
 
                 //Responsive New Note Button
@@ -296,6 +311,11 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 40
                     clip: true
+                    focusPolicy: Qt.NoFocus
+
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
+                    }
 
                     background: Rectangle {
                         color: parent.down ? ThemeManager.bgPrimaryActionPressed : (parent.hovered ? ThemeManager.bgPrimaryActionHover : ThemeManager.bgPrimaryAction)
@@ -327,10 +347,10 @@ Item {
                             spacing: 8
 
                             Text {
-                                text: "+"
-                                font.pixelSize: 18
+                                text: Icons.newnote
+                                font.pixelSize: 20
+                                font.family: Icons.family
                                 color: "#FFFFFF"
-                                font.bold: true
                                 anchors.verticalCenter: parent.verticalCenter
                             }
 
@@ -347,6 +367,7 @@ Item {
 
                     onClicked: root.createClicked()
                 }
+
             }
         }
     }
