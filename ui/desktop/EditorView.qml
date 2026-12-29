@@ -685,26 +685,33 @@ Page {
                 id: findReplaceBar
                 controller: findReplaceController
                 parent: floatingFooterBar
-                x: 10
-                y: -implicitHeight - 8
+                x: 0
+                y: -height - 8
+                maxWidth: floatingFooterBar.width
             }
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
                 spacing: 8
 
-                // Find trigger pill / icon on the left of the footer bar
+                // Find trigger pill on the left of the footer bar
                 DCharRoundPill {
                     id: findTriggerBtn
                     interactive: true
-                    icon: "🔍"
+                    isActive: findReplaceBar.visible
+                    labelFirst: true
+                    icon: Icons.search
                     label: "Find"
                     value: findReplaceController.hasMatches
                         ? (findReplaceController.currentMatch + "/" + findReplaceController.matchCount)
                         : "Ctrl+F"
-                    tooltipText: "Find & Replace(Ctrl+F / Ctrl+H)"
+                    secondaryBold: findReplaceController.hasMatches
+                    labelColor: findReplaceController.hasMatches
+                        ? ThemeManager.colorAccent
+                        : ThemeManager.textMuted
+                    tooltipText: "Find & Replace (Ctrl+F / Ctrl+H)"
                     onClicked: findReplaceBar.toggle()
                 }
 
