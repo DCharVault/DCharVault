@@ -8,7 +8,13 @@ Popup {
 
     property var controller: null
     property bool replaceMode: false
+    property int maxWidth: 0
 
+    readonly property int preferredPopupWidth: 440
+    readonly property int controlHeight: 30
+    readonly property int innerRadius: ThemeManager.radiusDefault - 4
+
+    width: maxWidth > 0 ? Math.min(preferredPopupWidth, maxWidth) : preferredPopupWidth
     padding: 8
     closePolicy: Popup.NoAutoClose
 
@@ -31,17 +37,11 @@ Popup {
     }
 
     enter: Transition {
-        ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 140 }
-            NumberAnimation { property: "y"; from: root.y + 6; to: root.y; duration: 140; easing.type: Easing.OutQuad }
-        }
+        NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 140; easing.type: Easing.OutQuad }
     }
 
     exit: Transition {
-        ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 100 }
-            NumberAnimation { property: "y"; from: root.y; to: root.y + 6; duration: 100; easing.type: Easing.InQuad }
-        }
+        NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 100; easing.type: Easing.InQuad }
     }
 
     function openFind() {
@@ -92,23 +92,27 @@ Popup {
 
     ColumnLayout {
         id: contentLayout
+        width: root.availableWidth
         spacing: 6
 
         // ── Row 1: Find Controls ──
         RowLayout {
-            spacing: 6
+            Layout.fillWidth: true
+            spacing: 4
 
             // Search input field
             TextField {
                 id: findField
-                implicitWidth: 180
-                implicitHeight: 30
-                placeholderText: "Find..."
+                Layout.fillWidth: true
+                Layout.minimumWidth: 88
+                Layout.preferredWidth: 164
+                Layout.preferredHeight: root.controlHeight
+                placeholderText: qsTr("Find...")
                 color: ThemeManager.textMain
                 placeholderTextColor: ThemeManager.textMuted
                 font.pixelSize: 13
-                leftPadding: 26
-                rightPadding: 8
+                leftPadding: 30
+                rightPadding: findField.text.length > 0 ? 28 : 8
                 verticalAlignment: TextInput.AlignVCenter
                 selectByMouse: true
 
@@ -116,14 +120,39 @@ Popup {
                     color: ThemeManager.bgInput
                     border.color: findField.activeFocus ? ThemeManager.colorAccent : ThemeManager.lineBorder
                     border.width: findField.activeFocus ? 2 : 1
-                    radius: 6
+                    radius: root.innerRadius
+                    Behavior on border.color { ColorAnimation { duration: 130 } }
 
                     Text {
                         anchors.left: parent.left
                         anchors.leftMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "🔍"
-                        font.pixelSize: 11
+                        text: Icons.search
+                        font.family: Icons.family
+                        font.pixelSize: 16
+                        color: findField.activeFocus ? ThemeManager.colorAccent : ThemeManager.textMuted
+                        Behavior on color { ColorAnimation { duration: 130 } }
+                    }
+                }
+
+                DCharIconButton {
+                    visible: findField.text.length > 0
+                    anchors.right: parent.right
+                    anchors.rightMargin: 3
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: 22
+                    implicitHeight: 22
+                    iconSize: 14
+                    glyph: Icons.close
+                    idleColor: ThemeManager.textMuted
+                    tooltipText: qsTr("Clear")
+                    onClicked: {
+                        findField.clear()
+                        searchDebounceTimer.stop()
+                        if (root.controller) {
+                            root.controller.findAll("")
+                        }
+                        findField.forceActiveFocus()
                     }
                 }
 
@@ -148,9 +177,9 @@ Popup {
 
             // Match counter pill (e.g., "2 / 14")
             Rectangle {
-                implicitWidth: matchCountText.implicitWidth + 14
-                implicitHeight: 30
-                radius: 6
+                Layout.preferredWidth: Math.max(36, matchCountText.implicitWidth + 12)
+                Layout.preferredHeight: root.controlHeight
+                radius: root.innerRadius
                 color: ThemeManager.bgInput
                 border.color: ThemeManager.lineBorder
                 border.width: 1
@@ -173,79 +202,54 @@ Popup {
             }
 
             // Previous match button
-            ToolButton {
+            DCharIconButton {
                 id: prevBtn
-                implicitWidth: 28
-                implicitHeight: 30
+                Layout.preferredWidth: 26
+                Layout.preferredHeight: root.controlHeight
+                iconSize: 18
+                glyph: Icons.arrowUp
                 enabled: root.controller && root.controller.hasMatches
                 opacity: enabled ? 1.0 : 0.4
-                ToolTip.visible: hovered
-                ToolTip.text: "Previous Match (Shift+Enter)"
-                ToolTip.delay: 400
-
-                background: Rectangle {
-                    color: prevBtn.down ? ThemeManager.bgPrimaryActionPressed
-                        : (prevBtn.hovered ? ThemeManager.bgButtonHover : "transparent")
-                    radius: 6
-                    border.color: ThemeManager.lineBorder
-                    border.width: 1
-                }
-                contentItem: Text {
-                    text: "◁"
-                    color: ThemeManager.textMain
-                    font.pixelSize: 11
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                tooltipText: qsTr("Previous Match (Shift+Enter)")
                 onClicked: if (root.controller) root.controller.findPrevious()
             }
 
             // Next match button
-            ToolButton {
+            DCharIconButton {
                 id: nextBtn
-                implicitWidth: 28
-                implicitHeight: 30
+                Layout.preferredWidth: 26
+                Layout.preferredHeight: root.controlHeight
+                iconSize: 18
+                glyph: Icons.arrowDown
                 enabled: root.controller && root.controller.hasMatches
                 opacity: enabled ? 1.0 : 0.4
-                ToolTip.visible: hovered
-                ToolTip.text: "Next Match (Enter)"
-                ToolTip.delay: 400
-
-                background: Rectangle {
-                    color: nextBtn.down ? ThemeManager.bgPrimaryActionPressed
-                        : (nextBtn.hovered ? ThemeManager.bgButtonHover : "transparent")
-                    radius: 6
-                    border.color: ThemeManager.lineBorder
-                    border.width: 1
-                }
-                contentItem: Text {
-                    text: "▷"
-                    color: ThemeManager.textMain
-                    font.pixelSize: 11
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                tooltipText: qsTr("Next Match (Enter)")
                 onClicked: if (root.controller) root.controller.findNext()
             }
 
             // Case Sensitivity Toggle [Aa]
             ToolButton {
                 id: caseBtn
-                implicitWidth: 28
-                implicitHeight: 30
+                Layout.preferredWidth: 26
+                Layout.preferredHeight: root.controlHeight
+                padding: 0
+                focusPolicy: Qt.NoFocus
                 checkable: true
                 checked: root.controller ? root.controller.caseSensitive : false
                 ToolTip.visible: hovered
-                ToolTip.text: "Match Case (Case Sensitive)"
+                ToolTip.text: qsTr("Match Case (Case Sensitive)")
                 ToolTip.delay: 400
+
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
 
                 background: Rectangle {
                     color: caseBtn.checked
-                        ? ThemeManager.surfaceElevated
-                        : (caseBtn.hovered ? ThemeManager.bgButtonHover : "transparent")
-                    radius: 6
+                        ? Qt.alpha(ThemeManager.colorAccent, 0.15)
+                        : (caseBtn.hovered ? ThemeManager.surfaceElevated : "transparent")
+                    radius: root.innerRadius
                     border.color: caseBtn.checked ? ThemeManager.colorAccent : ThemeManager.lineBorder
                     border.width: 1
+                    Behavior on color { ColorAnimation { duration: 120 } }
                 }
                 contentItem: Text {
                     text: "Aa"
@@ -265,21 +269,26 @@ Popup {
             // Whole Word Toggle [W]
             ToolButton {
                 id: wholeWordBtn
-                implicitWidth: 28
-                implicitHeight: 30
+                Layout.preferredWidth: 26
+                Layout.preferredHeight: root.controlHeight
+                padding: 0
+                focusPolicy: Qt.NoFocus
                 checkable: true
                 checked: root.controller ? root.controller.wholeWord : false
                 ToolTip.visible: hovered
-                ToolTip.text: "Match Whole Word"
+                ToolTip.text: qsTr("Match Whole Word")
                 ToolTip.delay: 400
+
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
 
                 background: Rectangle {
                     color: wholeWordBtn.checked
-                        ? ThemeManager.surfaceElevated
-                        : (wholeWordBtn.hovered ? ThemeManager.bgButtonHover : "transparent")
-                    radius: 6
+                        ? Qt.alpha(ThemeManager.colorAccent, 0.15)
+                        : (wholeWordBtn.hovered ? ThemeManager.surfaceElevated : "transparent")
+                    radius: root.innerRadius
                     border.color: wholeWordBtn.checked ? ThemeManager.colorAccent : ThemeManager.lineBorder
                     border.width: 1
+                    Behavior on color { ColorAnimation { duration: 120 } }
                 }
                 contentItem: Text {
                     text: "W"
@@ -297,30 +306,14 @@ Popup {
             }
 
             // Toggle Replace Drawer
-            ToolButton {
+            DCharIconButton {
                 id: toggleReplaceBtn
-                implicitWidth: 68
-                implicitHeight: 30
-                ToolTip.visible: hovered
-                ToolTip.text: "Toggle Replace Mode (Ctrl+H)"
-                ToolTip.delay: 400
-
-                background: Rectangle {
-                    color: root.replaceMode
-                        ? ThemeManager.surfaceElevated
-                        : (toggleReplaceBtn.hovered ? ThemeManager.bgButtonHover : "transparent")
-                    radius: 6
-                    border.color: root.replaceMode ? ThemeManager.colorAccent : ThemeManager.lineBorder
-                    border.width: 1
-                }
-                contentItem: Text {
-                    text: root.replaceMode ? "Replace ▴" : "Replace ▾"
-                    font.pixelSize: 11
-                    font.bold: root.replaceMode
-                    color: root.replaceMode ? ThemeManager.colorAccent : ThemeManager.textMain
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                Layout.preferredWidth: 28
+                Layout.preferredHeight: root.controlHeight
+                iconSize: 18
+                glyph: Icons.findReplace
+                isActive: root.replaceMode
+                tooltipText: qsTr("Toggle Replace Mode (Ctrl+H)")
                 onClicked: {
                     root.replaceMode = !root.replaceMode
                     if (root.replaceMode) {
@@ -329,26 +322,15 @@ Popup {
                 }
             }
 
-            // Close Button [✕]
-            ToolButton {
+            // Close Button
+            DCharIconButton {
                 id: closeBtn
-                implicitWidth: 28
-                implicitHeight: 30
-                ToolTip.visible: hovered
-                ToolTip.text: "Close (Esc)"
-                ToolTip.delay: 400
-
-                background: Rectangle {
-                    color: closeBtn.hovered ? Qt.rgba(1, 0.2, 0.2, 0.2) : "transparent"
-                    radius: 6
-                }
-                contentItem: Text {
-                    text: "✕"
-                    font.pixelSize: 12
-                    color: ThemeManager.textMuted
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                Layout.preferredWidth: 26
+                Layout.preferredHeight: root.controlHeight
+                iconSize: 17
+                glyph: Icons.close
+                idleColor: hovered ? "#EF4444" : ThemeManager.textMuted
+                tooltipText: qsTr("Close (Esc)")
                 onClicked: root.closeAndPurge()
             }
         }
@@ -356,18 +338,20 @@ Popup {
         // ── Row 2: Replace Controls (Expands when replaceMode is true) ──
         RowLayout {
             visible: root.replaceMode
-            spacing: 6
+            Layout.fillWidth: true
+            spacing: 4
 
             // Replace input field
             TextField {
                 id: replaceField
                 Layout.fillWidth: true
-                implicitHeight: 30
-                placeholderText: "Replace with..."
+                Layout.minimumWidth: 88
+                Layout.preferredHeight: root.controlHeight
+                placeholderText: qsTr("Replace with...")
                 color: ThemeManager.textMain
                 placeholderTextColor: ThemeManager.textMuted
                 font.pixelSize: 13
-                leftPadding: 26
+                leftPadding: 30
                 rightPadding: 8
                 verticalAlignment: TextInput.AlignVCenter
                 selectByMouse: true
@@ -376,14 +360,18 @@ Popup {
                     color: ThemeManager.bgInput
                     border.color: replaceField.activeFocus ? ThemeManager.colorAccent : ThemeManager.lineBorder
                     border.width: replaceField.activeFocus ? 2 : 1
-                    radius: 6
+                    radius: root.innerRadius
+                    Behavior on border.color { ColorAnimation { duration: 130 } }
 
                     Text {
                         anchors.left: parent.left
                         anchors.leftMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "📝"
-                        font.pixelSize: 11
+                        text: Icons.edit
+                        font.family: Icons.family
+                        font.pixelSize: 15
+                        color: replaceField.activeFocus ? ThemeManager.colorAccent : ThemeManager.textMuted
+                        Behavior on color { ColorAnimation { duration: 130 } }
                     }
                 }
 
@@ -399,26 +387,36 @@ Popup {
             // Replace Current Button
             Button {
                 id: replaceOneBtn
-                implicitWidth: 70
-                implicitHeight: 30
+                Layout.preferredWidth: 68
+                Layout.preferredHeight: root.controlHeight
+                padding: 0
+                focusPolicy: Qt.NoFocus
                 enabled: root.controller && root.controller.hasMatches
-                opacity: enabled ? 1.0 : 0.4
                 ToolTip.visible: hovered
-                ToolTip.text: "Replace Selected Match"
+                ToolTip.text: qsTr("Replace Selected Match")
                 ToolTip.delay: 400
 
+                HoverHandler {
+                    enabled: replaceOneBtn.enabled
+                    cursorShape: Qt.PointingHandCursor
+                }
+
                 background: Rectangle {
-                    color: replaceOneBtn.down ? ThemeManager.bgPrimaryActionPressed
-                        : (replaceOneBtn.hovered ? ThemeManager.bgPrimaryActionHover : ThemeManager.bgPrimaryAction)
-                    radius: 6
-                    border.color: ThemeManager.borderPrimaryAction
+                    color: !replaceOneBtn.enabled
+                        ? ThemeManager.surfaceElevated
+                        : (replaceOneBtn.down
+                            ? ThemeManager.bgPrimaryActionPressed
+                            : (replaceOneBtn.hovered ? ThemeManager.bgPrimaryActionHover : ThemeManager.bgPrimaryAction))
+                    radius: root.innerRadius
+                    border.color: replaceOneBtn.enabled ? ThemeManager.borderPrimaryAction : ThemeManager.lineBorder
                     border.width: 1
+                    Behavior on color { ColorAnimation { duration: 120 } }
                 }
                 contentItem: Text {
-                    text: "Replace"
+                    text: qsTr("Replace")
                     font.pixelSize: 11
                     font.bold: true
-                    color: "#FFFFFF"
+                    color: replaceOneBtn.enabled ? "#FFFFFF" : ThemeManager.textMuted
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -432,26 +430,36 @@ Popup {
             // Replace All Button
             Button {
                 id: replaceAllBtn
-                implicitWidth: 44
-                implicitHeight: 30
+                Layout.preferredWidth: 44
+                Layout.preferredHeight: root.controlHeight
+                padding: 0
+                focusPolicy: Qt.NoFocus
                 enabled: root.controller && root.controller.hasMatches
-                opacity: enabled ? 1.0 : 0.4
                 ToolTip.visible: hovered
-                ToolTip.text: "Replace All Matches in Document"
+                ToolTip.text: qsTr("Replace All Matches in Document")
                 ToolTip.delay: 400
 
+                HoverHandler {
+                    enabled: replaceAllBtn.enabled
+                    cursorShape: Qt.PointingHandCursor
+                }
+
                 background: Rectangle {
-                    color: replaceAllBtn.down ? ThemeManager.bgPrimaryActionPressed
-                        : (replaceAllBtn.hovered ? ThemeManager.surfaceElevated : ThemeManager.bgCard)
-                    radius: 6
+                    color: !replaceAllBtn.enabled
+                        ? ThemeManager.bgInput
+                        : (replaceAllBtn.down
+                            ? ThemeManager.bgPrimaryActionPressed
+                            : (replaceAllBtn.hovered ? ThemeManager.surfaceElevated : ThemeManager.bgCard))
+                    radius: root.innerRadius
                     border.color: ThemeManager.lineBorder
                     border.width: 1
+                    Behavior on color { ColorAnimation { duration: 120 } }
                 }
                 contentItem: Text {
-                    text: "All"
+                    text: qsTr("All")
                     font.pixelSize: 11
                     font.bold: true
-                    color: ThemeManager.textMain
+                    color: replaceAllBtn.enabled ? ThemeManager.textMain : ThemeManager.textMuted
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }

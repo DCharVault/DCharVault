@@ -26,6 +26,7 @@ ToolButton {
 
     // Gives pointer cursor on hover without stealing clicks from ToolButton
     HoverHandler {
+        enabled: control.enabled
         cursorShape: Qt.PointingHandCursor
     }
 

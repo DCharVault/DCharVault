@@ -26,4 +26,11 @@ QtObject{
     readonly property string inkhighlighter: "\uf82b"
     readonly property string formatclear: "\ue239"
     readonly property string trash: "\ue872"
+
+    //footer
+    readonly property string close: "\ue5cd"
+    readonly property string findReplace: "\ue881"
+    readonly property string arrowUp: "\ue316"
+    readonly property string arrowDown: "\ue313"
+    readonly property string edit: "\ue3c9"
 }
